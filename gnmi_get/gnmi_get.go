@@ -66,7 +66,9 @@ var (
 	timeOut          = flag.Duration("time_out", 10*time.Second, "Timeout for the Get request, 10 seconds by default")
 	encodingName     = flag.String("encoding", "JSON_IETF", "value encoding format to be used")
 	prefix           = flag.String("prefix", "", "prefix for the path. this is optional. valid values: oc, srl.")
+	xpathTarget      = flag.String("xpath_target", "", "optional logical target name for gNMI Path.Target (omit to leave empty)")
 	dataType         = flag.Int("data_type", 0, "dataType - 0 (ALL), 1 (CONFIG), 2 (STATE) 3 (OPERATIONAL). Default is 0.")
+	maxRecvMsgSize   = flag.Int("max_recv_msg_size", 0, "maximum receive message size in bytes; 0 means use gRPC default (4MiB)")
 )
 
 func main() {
@@ -77,6 +79,9 @@ func main() {
 	flag.Parse()
 
 	opts := credentials.ClientCredentials()
+	if *maxRecvMsgSize > 0 {
+		opts = append(opts, grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(*maxRecvMsgSize)))
+	}
 	conn, err := grpc.Dial(*targetAddr, opts...)
 	if err != nil {
 		log.Exitf("Dialing to %q failed: %v", *targetAddr, err)
@@ -120,6 +125,9 @@ func main() {
 	}
 
 	var pbPrefixPath = &pb.Path{Origin: string(*prefix)}
+	if *xpathTarget != "" {
+		pbPrefixPath.Target = *xpathTarget
+	}
 
 	getRequest := &pb.GetRequest{
 		Encoding:  pb.Encoding(encoding),
